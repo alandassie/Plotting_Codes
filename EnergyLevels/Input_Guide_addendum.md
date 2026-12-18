@@ -264,3 +264,27 @@ text_color = black   # default
 
 Any other value is rejected with a diagnostic. `--convert` writes the setting
 back. Not available in the legacy `OUTPUT FILE` format (it stays `black`).
+
+## 12 / Extra space between columns — `[figure]` setting `column_gap`
+
+Columns normally sit on a uniform pitch (see `column_width` in section 1).
+Use `column_gap` to insert extra horizontal space after a chosen column, e.g.
+to separate two groups of columns (Exp. | Cal. || CS | +CSB):
+
+| Setting | Default | Meaning / allowed values |
+| --- | --- | --- |
+|  column_gap | none | `none`, or pairs `col1, gap1, col2, gap2, ...`. `col` is the 1-based column (dataset) after which extra space is inserted; `gap` is the extra width as a **multiple of the standard inter-column gap** (the gap part of the pitch, i.e. 30% of it with the default `column_width = 0.7`). Columns must strictly increase and be < the number of columns; each gap must be > 0. |
+
+```ini
+[figure]
+column_gap = none      # default: uniform pitch
+# column_gap = 2, 3.0  # after column 2, add 3 standard gaps of extra space
+# column_gap = 1, 1.0, 3, 2.0  # two extra spaces: after columns 1 and 3
+```
+
+Level lines, side labels, links, column-name tick labels and threshold lines
+all follow the shifted column positions, so links between columns on either
+side of an extra gap simply stretch across it. Values are rejected with a
+diagnostic (odd number of values, column out of range, non-increasing or
+repeated columns, non-positive gap). `--convert` writes the setting back.
+Not available in the legacy `OUTPUT FILE` format (it stays `none`).

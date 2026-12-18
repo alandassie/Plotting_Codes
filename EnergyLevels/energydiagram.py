@@ -36,6 +36,9 @@ class ED:
         self.dimension = 'auto'
         self.space = 'auto'
         self.column_width = 0.7  # level-line length as a fraction of the column pitch
+        self.column_gap = None  # None or flat tuple (col1, mult1, col2, mult2, ...):
+                                # extra horizontal space after column col, as a
+                                # multiple of the standard inter-column gap (space)
         self.axis_break = None  # None or flat tuple (low1, high1, low2, high2, ...) of displayed-energy gaps
         self.ylabel_pad = 4.0  # padding between the y-axis label and the axis, in points
         self.errorbar_head = 10.0  # error-bar cap size as a multiple of the level-line length
@@ -278,7 +281,7 @@ class ED:
                      level_id,
                      uncertainty):
         self.__auto_adjust()
-        x = self.positions[level_id]*(self.dimension+self.space)+self.dimension*0.5
+        x = self.x_start(self.positions[level_id])+self.dimension*0.5
         y = self.energies[level_id]
         side = self.dimension
         high = uncertainty
@@ -291,7 +294,7 @@ class ED:
                      width_spacing_f,
                      width_alpha):
         self.__auto_adjust()
-        x = self.positions[level_id]*(self.dimension+self.space)+self.dimension*0.5
+        x = self.x_start(self.positions[level_id])+self.dimension*0.5
         y = self.energies[level_id]
         side = self.dimension
         high = width
@@ -322,7 +325,7 @@ class ED:
 
         '''
         self.__auto_adjust()
-        x = self.positions[level_id]*(self.dimension+self.space)+self.dimension*0.5
+        x = self.x_start(self.positions[level_id])+self.dimension*0.5
         y = self.energies[level_id]
         self.electons_boxes.append((x, y, boxes, electrons, side, spacing_f))
 
@@ -374,6 +377,13 @@ class ED:
         colors = plt.get_cmap('tab10', 10)
 
         self.__auto_adjust()
+
+        if self.column_gap:
+            cols = list(self.column_gap[0::2])
+            ncols = len(set(self.positions))
+            if any(c < 1 or c >= ncols for c in cols) or cols != sorted(set(cols)):
+                raise ValueError(f'column_gap columns {cols} invalid: need strictly increasing '
+                                 f'integers in 1..{ncols-1} (the file has {ncols} column(s))')
 
         numberoflevels = len(self.energies)
         minenergy = min(self.energies)
@@ -455,7 +465,7 @@ class ED:
         for j, ax in enumerate(axes):
             order = [p for p in sorted(titles) if p not in self.name_pos]
             if order:
-                centers = [p*(self.dimension+self.space) + self.dimension/2. for p in order]
+                centers = [self.x_start(p) + self.dimension/2. for p in order]
                 ax.set_xticks(centers)
                 ax.set_xticklabels([titles[p] for p in order], fontsize=self.title_size)
                 if j < len(axes)-1:
@@ -519,9 +529,9 @@ class ED:
             for idx, link in enumerate(self.links):
                 for i in link:
                     # i is a tuple: (end_level_id,ls,linewidth,color)
-                    start = self.positions[idx]*(self.dimension+self.space)
+                    start = self.x_start(self.positions[idx])
                     x1 = start + self.dimension
-                    x2 = self.positions[i[0]]*(self.dimension+self.space)
+                    x2 = self.x_start(self.positions[i[0]])
                     y1 = self.energies[idx]
                     y2 = self.energies[i[0]]
                     color = 'k' if i[3] == -1 else colors(i[3])
@@ -532,6 +542,15 @@ class ED:
                                           ls=i[1], linewidth=i[2], color=color,
                                           clip_on=False, zorder=3)
                     axes[-1].add_patch(con)
+
+    def x_start(self, position):
+        '''Left x coordinate of a column: uniform pitch plus any extra
+        column_gap space inserted after earlier columns.'''
+        x = position*(self.dimension+self.space)
+        if self.column_gap:
+            x += sum(m for c, m in zip(self.column_gap[0::2], self.column_gap[1::2])
+                     if c < position)*self.space
+        return x
 
     def ax_for_energy(self, y):
         '''Return the panel that displays the given data energy.'''
@@ -596,7 +615,7 @@ class ED:
         numberoflevels = len(self.energies)
         i = 1
         for level in data:
-            start = level[1]*(self.dimension+self.space)
+            start = self.x_start(level[1])
             if i == 1:
                 len_aux = start*self.fig_ratiox
                 ax.hlines(level[0], start*(1-self.fig_ratiox), start, linewidth=0)
@@ -671,7 +690,7 @@ class ED:
         if show_IDs:
             # for showing the ID allowing the user to identify the level
             for ind, level in enumerate(data):
-                start = level[1]*(self.dimension+self.space)
+                start = self.x_start(level[1])
                 ax.text(start, level[0]+self.offset, str(ind),
                         horizontalalignment='right', color='red', clip_on=clip_texts)
 
@@ -679,7 +698,7 @@ class ED:
             # by Kalyan Jyoti Kalita: put arrows between to levels
             # x1, x2   y1, y2
             for i in arrow:
-                start = self.positions[idx]*(self.dimension+self.space)
+                start = self.x_start(self.positions[idx])
                 x1 = start + 0.5*self.dimension
                 x2 = start + 0.5*self.dimension
                 y1 = self.energies[idx]
@@ -701,9 +720,9 @@ class ED:
                 # x1, x2   y1, y2
                 for i in link:
                     # i is a tuple: (end_level_id,ls,linewidth,color)
-                    start = self.positions[idx]*(self.dimension+self.space)
+                    start = self.x_start(self.positions[idx])
                     x1 = start + self.dimension
-                    x2 = self.positions[i[0]]*(self.dimension+self.space)
+                    x2 = self.x_start(self.positions[i[0]])
                     y1 = self.energies[idx]
                     y2 = self.energies[i[0]]
                     if i[3] == -1:

@@ -72,7 +72,7 @@ DEFAULTS = dict(output='energy_levels', format='pdf', dpi=350., size_px=(1200., 
                 ticks=(.02, .2), x_margin=.5, y_margin=.05, width_alpha=.4,
                 width_spacing=.1, reference_energy=0., ylabel='Energy (MeV)', font_size=10., title_size=11.,
                 label_line=False, axis_break=None, column_width=0.7, break_gap=0.04,
-                ylabel_pad=4.0, errorbar_head=10.0, text_color='black')
+                ylabel_pad=4.0, errorbar_head=10.0, text_color='black', column_gap=None)
 STYLES = ('-', '--', ':', '-.')
 ALIASES = dict(C='color', LS='linestyle', L='link', LC='link_color', LLS='link_style', LLW='link_width')
 OPTIONS = ('color', 'linestyle', 'link', 'link_color', 'link_style', 'link_width', 'label_dy', 'label_dx', 'label_line')
@@ -294,6 +294,24 @@ def figure_value(key, value, src):
         return val
     if key == 'label_line':
         return yes_no(value, src, key)
+    if key == 'column_gap':
+        if value.strip().lower() in ('none', 'off', 'no'):
+            return None
+        parts = value.split(',')
+        if len(parts) < 2 or len(parts) % 2:
+            src.fail(key, 'use none, or pairs col1, gap1, col2, gap2, ... (extra space after '
+                          'column col, as a multiple of the standard column gap)')
+        vals = []
+        for k in range(0, len(parts), 2):
+            col = number(parts[k].strip(), src, key, True, 1)
+            gap = number(parts[k+1].strip(), src, key)
+            if gap <= 0:
+                src.fail(key, 'gap must be greater than zero (a multiple of the standard column gap)')
+            vals += [col, gap]
+        for k in range(0, len(vals)-2, 2):
+            if not vals[k] < vals[k+2]:
+                src.fail(key, f'columns must strictly increase and not repeat: {vals[k]} then {vals[k+2]}')
+        return tuple(vals)
     if key == 'axis_break':
         if value.strip().lower() in ('none', 'off', 'no'):
             return None
@@ -488,6 +506,13 @@ def validate(config, path):
                     th.source.fail('axis_break',
                                    f'threshold y={th.y} lies inside the break ({lo}, {hi}); '
                                    'move the break or the threshold')
+    cg = config.figure.get('column_gap')
+    if cg:
+        ncols = len(config.datasets)
+        for k in range(0, len(cg), 2):
+            if cg[k] >= ncols:
+                raise InputError(f'{path}: column_gap column {cg[k]} is out of range; '
+                                 f'the file has {ncols} column(s) (1..{ncols-1} allowed between columns)')
 
 def write_input(config, path):
     def fmt(value):

@@ -53,6 +53,7 @@ def render(config, args):
     figure.fig_yaxis_label = f['ylabel']
     figure.fig_parameters(f['x_margin'], f['y_margin'], f['dpi'], *f['size_px'], *f['ticks'])
     figure.column_width = f['column_width']
+    figure.column_gap = f['column_gap']
     figure.axis_break = f['axis_break']
     figure.ylabel_pad = f['ylabel_pad']
     figure.errorbar_head = f['errorbar_head']
@@ -104,7 +105,7 @@ def render(config, args):
         figure.plot()
         if args.show_ids:
             for i, s in enumerate(states):
-                x = figure.positions[i]*(figure.dimension+figure.space)
+                x = figure.x_start(figure.positions[i])
                 figure.ax_for_energy(figure.energies[i]).text(x, figure.energies[i]+figure.offset*2,
                                                               str(s.id), color='red', fontsize=9)
         apply_tight_layout(figure.fig, f['break_gap'] if figure.ax2 is not None else None)
